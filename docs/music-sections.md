@@ -1,6 +1,10 @@
 # Idea: music sections matched to page content
 
-Status: idea, not started.
+Status: built. The tags still need checking by ear. See "Tagging the music by ear" in the README.
+
+How the open questions were settled: cuts are suggested by `scripts/cut-sections.py` and adjustable on the tagging screen; page tags are written in the book files; matching prefers what is already playing; sections crossfade, or run on into the next part of the same recording; `mood` stays as the fallback.
+
+The original idea follows.
 
 ## The idea
 

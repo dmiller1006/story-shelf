@@ -4,6 +4,7 @@ export const SCALES = {
   major: [0, 2, 4, 5, 7, 9, 11],
   minor: [0, 2, 3, 5, 7, 8, 10],
   harmonicMinor: [0, 2, 3, 5, 7, 8, 11],
+  mixolydian: [0, 2, 4, 5, 7, 9, 10],
 } as const;
 
 export type ScaleName = keyof typeof SCALES;

@@ -4,10 +4,13 @@ import './styles.css';
 import { MusicEngine, renderMood, renderSfx } from './audio/engine';
 import { TRACKS } from './audio/clips';
 import { MOOD_DEFS } from './audio/moods';
+import { PIECES } from './audio/pieces';
 import { BOOKS, findBook, imageUrl } from './books';
 import type { Book } from './books/types';
+import { h } from './dom';
 import { onSwipe, setupInput, type Action } from './input';
-import { loadProgress, loadSettings, saveProgress, saveSettings, type Settings, type TextSize } from './settings';
+import { loadCueEdits, loadProgress, loadSettings, saveProgress, saveSettings, type Settings, type TextSize } from './settings';
+import { renderTagger } from './tagger';
 
 const app = document.getElementById('app')!;
 const engine = new MusicEngine();
@@ -18,7 +21,8 @@ type Route =
   | { view: 'shelf' }
   | { view: 'cover'; book: Book }
   | { view: 'page'; book: Book; index: number }
-  | { view: 'end'; book: Book };
+  | { view: 'end'; book: Book }
+  | { view: 'tagger' };
 
 let route: Route = { view: 'shelf' };
 let lastInput = '';
@@ -28,29 +32,6 @@ let dialogOpen = false;
 let onAction: (action: Action) => void = () => {};
 
 // ---------- helpers ----------
-
-function h<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  props: Record<string, unknown> = {},
-  ...children: Array<Node | string | null | undefined | false>
-): HTMLElementTagNameMap[K] {
-  const el = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (value === undefined || value === null || value === false) continue;
-    if (key.startsWith('on') && typeof value === 'function') {
-      el.addEventListener(key.slice(2).toLowerCase(), value as EventListener);
-    } else if (key === 'className') {
-      el.className = String(value);
-    } else {
-      el.setAttribute(key, value === true ? '' : String(value));
-    }
-  }
-  for (const child of children) {
-    if (child === null || child === undefined || child === false) continue;
-    el.append(child);
-  }
-  return el;
-}
 
 const ICONS = {
   home: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 10v10h5v-6h3v6h5V10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -103,6 +84,7 @@ function parseRoute(): Route {
     if (Number.isInteger(n) && n >= 1 && n <= book.pages.length) return { view: 'page', book, index: n - 1 };
     return { view: 'cover', book };
   }
+  if (parts[0] === 'music') return { view: 'tagger' };
   return { view: 'shelf' };
 }
 
@@ -116,6 +98,8 @@ function hashFor(r: Route): string {
       return `#/book/${r.book.id}/${r.index + 1}`;
     case 'end':
       return `#/book/${r.book.id}/end`;
+    case 'tagger':
+      return '#/music';
   }
 }
 
@@ -152,6 +136,10 @@ function render() {
       break;
     case 'end':
       renderEnd(route.book);
+      break;
+    case 'tagger':
+      app.append(topBar(homeButton(), 'Listen and tag'));
+      onAction = renderTagger(app, engine, unlockAudio);
       break;
   }
   renderDebug();
@@ -194,7 +182,7 @@ function renderShelf() {
 }
 
 function renderCover(book: Book) {
-  if (engine.unlocked) engine.setMood(book.coverMood);
+  if (engine.unlocked) engine.setMood(book.coverMood, undefined, book.coverTags);
   const progress = loadProgress(book.id);
   const start = (index: number) => {
     void unlockAudio();
@@ -236,7 +224,7 @@ function renderPage(book: Book, index: number) {
   lastPageKey = key;
   saveProgress(book.id, index);
 
-  engine.setMood(page.mood, page.track);
+  engine.setMood(page.mood, page.track, page.tags);
   if (page.sting && previousKey !== key && settings.sfx) window.setTimeout(() => engine.sfx(page.sting!), 150);
 
   const turn = (delta: number) => {
@@ -431,7 +419,7 @@ function openSettings() {
     applySettings();
   });
 
-  const currentBook = route.view === 'shelf' ? null : route.book;
+  const currentBook = 'book' in route ? route.book : null;
   const dialog = h(
     'dialog',
     { className: 'settings' },
@@ -471,6 +459,10 @@ function openSettings() {
         } }, `Start "${currentBook.title}" over`)
       : null,
     h('p', { className: 'hint' }, 'Page turners: arrow keys, Page Up/Down, Space and Enter all work. Xbox controller: A or RB next, B or LB back.'),
+    h('button', { className: 'link-btn', type: 'button', onClick: () => {
+        dialog.close();
+        go({ view: 'tagger' });
+      } }, 'Listen to the music and tag it'),
     musicCredits(),
     h('button', { className: 'big-btn', type: 'button', onClick: () => dialog.close() }, 'Done'),
   );
@@ -496,6 +488,7 @@ function musicCredits() {
         h('li', {}, `${t.composer}, ${t.title}. Performed by ${t.performer}. `, h('a', { href: t.source, target: '_blank', rel: 'noopener' }, t.license), '.'),
       ),
     ),
+    h('p', {}, `Written for Story Shelf and played by the browser: ${PIECES.map((p) => p.title).join(', ')}.`),
     h('p', {}, 'Recordings via Wikimedia Commons and Musopen, trimmed and volume-matched for Story Shelf.'),
   );
 }
@@ -516,7 +509,7 @@ function renderDebug() {
   }
   const s = engine.state;
   const where = route.view === 'page' ? `page ${route.index + 1} (${route.book.pages[route.index].mood})` : route.view;
-  debugEl.textContent = [`view: ${where}`, `mood: ${s.mood ?? '-'} playing: ${s.playing ?? '-'} track: ${s.track ?? 'synth'}`, `idle: ${s.idle}  audio: ${s.context}  players: ${s.players}`, `last input: ${lastInput || '-'}`].join('\n');
+  debugEl.textContent = [`view: ${where}`, `mood: ${s.mood ?? '-'} playing: ${s.playing ?? '-'} track: ${s.track ?? 'synth'}`, `cue: ${s.cue ?? '-'}  page tags: ${route.view === 'page' ? route.book.pages[route.index].tags.join(', ') : '-'}`, `idle: ${s.idle}  audio: ${s.context}  players: ${s.players}`, `last input: ${lastInput || '-'}`].join('\n');
 }
 window.setInterval(() => settings.debug && renderDebug(), 500);
 
@@ -532,6 +525,7 @@ setupInput(
   () => dialogOpen,
 );
 
+engine.setCueEdits(loadCueEdits());
 applySettings();
 route = parseRoute();
 render();
@@ -549,4 +543,4 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 }
 
 // Test hooks (used by e2e/smoke.mjs).
-Object.assign(window, { __storyShelf: { engine, renderMood, renderSfx, moods: MOOD_DEFS, books: BOOKS } });
+Object.assign(window, { __storyShelf: { engine, renderMood, renderSfx, moods: MOOD_DEFS, pieces: PIECES, books: BOOKS } });

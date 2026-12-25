@@ -1,3 +1,5 @@
+import { cleanEdits, type CueEdits } from './audio/cues';
+
 export type TextSize = 'M' | 'L' | 'XL';
 export type Theme = 'paper' | 'night';
 
@@ -65,4 +67,19 @@ export function loadProgress(bookId: string): number {
 
 export function saveProgress(bookId: string, pageIndex: number) {
   write(PROGRESS + bookId, String(pageIndex));
+}
+
+const TAG_EDITS = 'story-shelf.tag-edits';
+
+/** The grown-up's own music tags, saved on this device. */
+export function loadCueEdits(): CueEdits {
+  try {
+    return cleanEdits(JSON.parse(read(TAG_EDITS) ?? '{}'));
+  } catch {
+    return {};
+  }
+}
+
+export function saveCueEdits(edits: CueEdits) {
+  write(TAG_EDITS, JSON.stringify(edits));
 }

@@ -135,12 +135,32 @@ export class ClipPool {
   }
 }
 
-/** Plays a playlist of recordings for one mood (or one named track). */
+/** Part of a recording, for playing one tagged section. */
+export interface Section {
+  id: string;
+  start: number;
+  end: number;
+}
+
+/** Start the crossfade to the next section this long before the current one ends. */
+const SECTION_TAIL = 1.2;
+
+/** Resolves once the element knows its length, so seeking works (Safari ignores earlier seeks). */
+function metadata(el: HTMLAudioElement): Promise<void> {
+  if (el.readyState >= 1) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    el.addEventListener('loadedmetadata', () => resolve(), { once: true });
+    el.addEventListener('error', () => reject(new Error('audio failed to load')), { once: true });
+  });
+}
+
+/** Plays a playlist of recordings for one mood (or one named track), or a single tagged section. */
 export class ClipPlayer {
   readonly bus: GainNode;
   private slot: Slot | null = null;
   private stopTime = Infinity;
   private stopped = false;
+  private started = false;
   private index: number;
   thin = false;
   /** Set when a clip could not be loaded, so the engine can fall back to synthesized music. */
@@ -149,12 +169,14 @@ export class ClipPlayer {
   constructor(
     private readonly pool: ClipPool,
     out: AudioNode,
-    readonly key: string,
-    readonly mood: Mood,
+    private readonly baseKey: string,
+    /** The page's mood. Changes if the music carries on over a page with another mood. */
+    public mood: Mood,
     private readonly playlist: Track[],
     startIndex: number,
     private readonly fadeIn: number,
     private readonly onIndex: (i: number) => void,
+    private section: Section | null = null,
   ) {
     const ctx = pool.context;
     this.index = startIndex % playlist.length;
@@ -166,6 +188,30 @@ export class ClipPlayer {
 
   get finished(): boolean {
     return this.pool.context.currentTime > this.stopTime;
+  }
+
+  get key(): string {
+    return this.section ? `cue:${this.section.id}` : this.baseKey;
+  }
+
+  get cueId(): string | null {
+    return this.section?.id ?? null;
+  }
+
+  /** True once a section is about to run out, so the engine can line up the next one. */
+  get ending(): boolean {
+    if (!this.section || !this.started || !this.slot) return false;
+    return this.slot.el.ended || this.slot.el.currentTime >= this.section.end - SECTION_TAIL;
+  }
+
+  /** Carries straight on into the section that follows in the same recording. */
+  extend(section: Section) {
+    this.section = section;
+  }
+
+  /** Seconds into the section (or the recording). */
+  get position(): number {
+    return this.started && this.slot ? this.slot.el.currentTime - (this.section?.start ?? 0) : 0;
   }
 
   get trackId(): string {
@@ -197,16 +243,21 @@ export class ClipPlayer {
       this.slot = this.pool.take(this);
       this.slot.source.connect(this.bus);
       this.slot.el.onended = () => {
-        if (this.stopped) return;
+        if (this.stopped || this.section) return;
         this.index = (this.index + 1) % this.playlist.length;
         void this.play(false);
       };
     }
     const el = this.slot.el;
     el.src = url;
-    el.currentTime = 0;
     try {
+      if (this.section) {
+        await metadata(el);
+        if (this.stopped || !this.pool.holds(this.slot, this)) return;
+      }
+      el.currentTime = this.section?.start ?? 0;
       await el.play();
+      this.started = true;
     } catch {
       this.failed = true;
       return;

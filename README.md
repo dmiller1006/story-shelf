@@ -10,6 +10,9 @@ Books, all by Beatrix Potter with her original color illustrations:
 | The Tale of Benjamin Bunny | 1904 | 26 | pony trotting, a tumble, munching, a crash |
 | The Tale of Jemima Puddle-Duck | 1908 | 26 | quacks, whooshing flight, the puppies' commotion |
 | The Tale of Mr. Jeremy Fisher | 1906 | 26 | ribbits, plops, the trout's splash, munching |
+| The Tale of Squirrel Nutkin | 1903 | 26 | splashes, munching, the owl's wings, marbles |
+| The Tale of Two Bad Mice | 1904 | 26 | smashing plaster, scratching, spilled beads |
+| The Tale of Tom Kitten | 1907 | 26 | quacks, popping buttons, crashes upstairs |
 
 Grew out of the adaptive-soundtrack reader idea in [homebase](https://github.com/dmiller1006/homebase/blob/main/ideas/adaptive-soundtrack-epub-reader.md), aimed at kids and picture books instead of adult EPUBs. Picture books have fixed pages, so cues follow page numbers instead of text positions.
 
@@ -50,8 +53,10 @@ On the iPad, open the site in Safari, then Share → **Add to Home Screen**. It 
 | Part | Where | Notes |
 | --- | --- | --- |
 | Book data | `src/books/*.ts` | Text, picture, picture description, mood, tap sound and stings for each page |
-| Pictures | `public/books/<id>/` | Public-domain scans from Project Gutenberg (eBooks #14838, #14407, #14814, #15077), resized to 900px and whitened at the edges so they blend into the page |
+| Pictures | `public/books/<id>/` | Public-domain scans from Project Gutenberg (eBooks #14838, #14407, #14814, #15077, #14872, #45264, #14837), resized to 900px and whitened at the edges so they blend into the page |
 | Recordings | `src/audio/tracks.json`, `public/music/` | 19 public-domain classical recordings, three or so per mood, plus a few pieces tied to specific pages |
+| Sections and tags | `src/audio/sections.json`, `src/audio/tags.ts`, `src/audio/cues.ts` | The recordings cut into 78 tagged sections, plus the matcher that picks one per page |
+| Written pieces | `src/audio/pieces.ts` | Six original pieces, played live by the built-in instruments |
 | Built-in music | `src/audio/moods.ts` | Six short loops written as note patterns and synthesized live. Used when recordings are off or can't load |
 | Instruments | `src/audio/instruments.ts` | Music box, bell, pluck, flute, pizzicato and soft bass, pad, soft drum, noise sounds |
 | Engine | `src/audio/engine.ts`, `src/audio/player.ts`, `src/audio/clips.ts` | Schedules notes ahead of time, crossfades moods, handles idle |
@@ -61,7 +66,10 @@ On the iPad, open the site in Safari, then Share → **Add to Home Screen**. It 
 
 ### Music rules
 
-- Each page has a mood, and each mood has a short playlist of recordings. Pages in a row with the same mood keep the same piece playing, so the music does not restart. When a piece ends, the next one in the playlist starts. Coming back to a mood later picks up with the next piece.
+- Each page has tags, such as `tiptoe, spooky, danger`. So does each section of music. The section that shares the most tags with the page plays.
+- Music already playing stays on if it still fits, so it changes when the story does and not on every page. When a section ends, the next part of the same recording plays if it fits, otherwise another match.
+- The page's mood is the fallback when no tags fit. The shelf and The End use mood playlists.
+- Some characters have their own tune: *Riddle Me Ree* for Nutkin, *Old Brown* for the owl, *Pit Pat Paddle Pat* for the Puddle-Ducks.
 - A page can name a specific piece instead (`track` in the book file). Jemima sets off to Grieg's *Morning Mood*, her farmyard gets Saint-Saëns' *Hens and Roosters*, and Jeremy's pond gets *Aquarium*.
 - If a recording can't load (offline before it was cached), the built-in music for that mood plays instead.
 - A new mood waits 0.4 s and then crossfades over about 2 s (chase comes in faster). Flipping quickly through pages does not restart the music on every page.
@@ -80,6 +88,20 @@ To add or change one:
 2. Put the original in `music-src/` (gitignored), named as on Commons. Wikimedia rate-limits cloud servers, so `scripts/fetch-music-sources.sh` downloads them on a home computer and pushes them to a `music-src` branch.
 3. Run `node scripts/build-music.mjs` (add `--only id,id` for some). It trims, fades, levels with ffmpeg's two-pass loudnorm and writes `public/music/<id>.m4a` (AAC 96 kbps).
 4. `npm test` fails if a track has no built file.
+
+### Tagging the music by ear
+
+Hold the gear, then choose **Listen to the music and tag it** (or open `#/music`). It plays one section at a time. Turn tags on and off, move the cut points if needed, then press **Tags are right, next**. It also shows which pages each section is the first choice for.
+
+Changes work right away on that device only. To keep them for everyone, press **Copy all my tags**, save the text to a file and run:
+
+```bash
+node scripts/apply-tags.mjs my-tags.json
+```
+
+The first set of tags was drafted without listening, from what the pieces are known for and measured loudness. `"checked": true` in `sections.json` marks sections a person has confirmed.
+
+After adding a recording, `python3 scripts/cut-sections.py <track-id>` suggests cuts at quiet moments. Add them to `sections.json`.
 
 ### Page turning
 
@@ -111,19 +133,19 @@ Unit tests: music theory, every mood pattern, the recordings list (licenses, sou
 npm run build && npm run e2e
 ```
 
-Browser test against the production build. It reads Peter Rabbit cover to cover with a page turner, and checks that text fits without scrolling on all 105 pages of every book at Large and Huge on iPad, phone and laptop sizes. A phone held sideways is the one exception: two long Jemima pages scroll there. It also tests a simulated Xbox controller, swipes, the settings long-press, music on and off, recordings on and off, the level of every mood and sound effect, and loading offline. Add `-- --shots <dir>` to save screenshots.
+Browser test against the production build. It reads Peter Rabbit cover to cover with a page turner, and checks that text fits without scrolling on all 183 pages of every book at Large and Huge on iPad, phone and laptop sizes. A phone held sideways is the one exception: two long Jemima pages and five of Nutkin's rhymes scroll there. It also tests a simulated Xbox controller, swipes, the settings long-press, music on and off, recordings on and off, the level of every mood and sound effect, and loading offline. Add `-- --shots <dir>` to save screenshots.
 
 ## Adding a book
 
 1. Put the pictures in `public/books/<id>/`. Resize them to about 900px. If a scan's paper is off-white, whiten it or it shows as a box.
-2. Write `src/books/<id>.ts` like the others: for each page, its picture, a short picture description, the text, a mood, and optionally a tap sound or sting. Check each picture against its text by eye. Gutenberg's HTML sometimes groups pictures in pairs (Jeremy Fisher did).
+2. Write `src/books/<id>.ts` like the others: for each page, its picture, a short picture description, the text, a mood, tags, and optionally a tap sound or sting. Check each picture against its text by eye. Gutenberg's HTML sometimes groups pictures in pairs (Jeremy Fisher did).
 3. Add it to `BOOKS` in `src/books/index.ts`.
 4. Run `npm test`. It checks every picture and mood.
 
-Good next picks, all public domain with original art and mirrored on GitHub by GITenberg: more Potter (*Squirrel Nutkin*, *Tom Kitten*, *Two Bad Mice*, *Mr. Tod*, *Johnny Town-Mouse*), *The Velveteen Rabbit* (1922; longer text, needs text-only pages), Kipling's *Just So Stories* (1902).
+Good next picks, all public domain with original art and mirrored on GitHub by GITenberg: more Potter (*Mrs. Tiggy-Winkle*, *The Flopsy Bunnies*, *Mr. Tod*, *Johnny Town-Mouse*), *The Velveteen Rabbit* (1922; longer text, needs text-only pages), Kipling's *Just So Stories* (1902).
 
 ## Next
 
 - Read-aloud: see [docs/read-aloud.md](docs/read-aloud.md).
-- Music sections matched to page content: see [docs/music-sections.md](docs/music-sections.md).
+- Check the draft music tags by ear.
 - More books.

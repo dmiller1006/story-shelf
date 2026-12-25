@@ -1,5 +1,6 @@
 import type { Mood } from '../audio/moods';
 import type { Sfx, Sting } from '../audio/sfx';
+import type { Tag } from '../audio/tags';
 
 export interface Page {
   /** File name inside the book's folder in public/books/<id>/. */
@@ -8,9 +9,11 @@ export interface Page {
   alt: string;
   /** Paragraphs. A "\n" inside a paragraph is a line break. */
   text: string[];
-  /** Music for this page. Consecutive pages with the same mood keep playing without a change. */
+  /** Overall mood. Picks the music when no tagged music fits, and sets how fast the music changes. */
   mood: Mood;
-  /** A specific recording for this page (an id from src/audio/tracks.json). Otherwise the mood's playlist plays. */
+  /** Words that describe the music this page needs. The music whose tags fit best plays. */
+  tags: Tag[];
+  /** A specific recording for this page (an id from src/audio/tracks.json). Otherwise the tags decide. */
   track?: string;
   /** Sound when the picture is tapped. Defaults to a chime. */
   sfx?: Sfx;
@@ -29,6 +32,7 @@ export interface Book {
   /** Background color for the cover tile. */
   coverColor: string;
   coverMood: Mood;
+  coverTags?: Tag[];
   credit: string;
   pages: Page[];
 }

@@ -138,7 +138,8 @@ const viewports = {
   'phone landscape': { width: 844, height: 390 },
   laptop: { width: 1440, height: 900 },
 };
-for (const [name, viewport] of Object.entries(viewports)) {
+// Screen sizes run side by side, since each one visits every page of every book.
+const fitAll = async ([name, viewport]) => {
   for (const textSize of ['L', 'XL']) {
     const { context, page } = await openPage(viewport, { path: '#/book/peter-rabbit/1', settings: { textSize } });
     const problems = [];
@@ -176,7 +177,9 @@ for (const [name, viewport] of Object.entries(viewports)) {
     check(problems.length === 0, `${name}, text ${textSize}: all ${total} pages fit (smallest text ${smallest}px) ${problems.slice(0, 6).join(', ')}${scrolled.length ? ` (scrolls: ${scrolled.join(', ')})` : ''}`);
     await context.close();
   }
-}
+};
+const sizes = Object.entries(viewports);
+for (let i = 0; i < sizes.length; i += 3) await Promise.all(sizes.slice(i, i + 3).map(fitAll));
 
 // ---------- 3. Phone and night-theme screenshots ----------
 if (SHOTS) {
@@ -274,6 +277,7 @@ if (SHOTS) {
     const out = {};
     for (const mood of ['cozy', 'playful', 'sneaky', 'chase', 'sad', 'sleepy']) out[mood] = await window.__storyShelf.renderMood(mood, 10);
     for (const s of ['chime', 'munch', 'chirp', 'splash', 'sneeze', 'crash', 'scratch', 'trot', 'quack', 'ribbit', 'plop', 'whoosh', 'thud', 'surprise', 'theEnd']) out[s] = await window.__storyShelf.renderSfx(s);
+    for (const p of window.__storyShelf.pieces) out[p.id] = await window.__storyShelf.renderMood('cozy', 20, 22050, p.id);
     return out;
   });
   for (const [name, l] of Object.entries(levels)) {
@@ -330,6 +334,58 @@ if (SHOTS) {
   await off.context.close();
   check(errors.length === 0, `no console errors with recordings (${errors.join(' | ')})`);
   await context.close();
+}
+
+// ---------- 8. Tagged music follows the page ----------
+{
+  const { context, page, errors } = await openPage({ width: 1180, height: 820 }, { path: '#/book/squirrel-nutkin/6' });
+  await page.click('.story-text');
+  const cueAfter = async (ms = 1500) => {
+    await page.waitForTimeout(ms);
+    return state(page);
+  };
+  const goTo = (hash) => page.evaluate((h) => (location.hash = h), hash);
+  let st = await cueAfter();
+  check(st.cue === 'riddle-me-ree', `Nutkin's rhyme plays his own tune (cue: ${st.cue})`);
+  await goTo('#/book/squirrel-nutkin/17');
+  st = await cueAfter();
+  check(st.cue === 'old-brown', `Old Brown plays the owl's tune (cue: ${st.cue})`);
+  await goTo('#/book/squirrel-nutkin/22');
+  st = await cueAfter(2500);
+  const cut = await page.evaluate(() => window.__storyShelf.engine.current.section);
+  check(st.track === cut?.track && st.position > 0.5 && st.position < 5, `a section starts at its own start point (cue: ${st.cue}, ${st.position.toFixed(1)}s in)`);
+  // Jump to just before the section runs out: other music should take over without a gap.
+  await page.evaluate(() => {
+    const p = window.__storyShelf.engine.current;
+    p.slot.el.currentTime = p.section.end - 2;
+  });
+  const next = await cueAfter(3500);
+  check(next.cue !== null && next.cue !== st.cue && next.context === 'running', `when a section ends, the next one that fits plays (${st.cue}, then ${next.cue})`);
+
+  // The grown-up tagging screen.
+  await goTo('#/music');
+  await page.waitForSelector('.tag-card');
+  await page.click('.tag-play >> text=Play');
+  st = await cueAfter();
+  check(st.cue === 'foreign-lands-1' && st.position > 0, `the tagging screen plays the section on show (cue: ${st.cue})`);
+  await page.click('.tag >> text=night');
+  check((await page.getAttribute('.tag >> text=night', 'aria-pressed')) === 'true', 'tapping a tag turns it on');
+if (SHOTS) await page.screenshot({ path: `${SHOTS}/8-tagger.png` });
+  await page.click('text=Tags are right, next');
+  check((await page.textContent('.tag-count')).startsWith('2 of'), 'saving moves to the next section');
+  check(await page.evaluate(() => JSON.parse(localStorage.getItem('story-shelf.tag-edits'))['foreign-lands-1'].tags.includes('night')), 'tags are saved on the device');
+  st = await cueAfter();
+  const at = await page.evaluate(() => ({ now: window.__storyShelf.engine.current.slot.el.currentTime, start: window.__storyShelf.engine.current.section.start }));
+  check(st.cue === 'foreign-lands-2' && at.start > 20 && at.now > at.start && at.now < at.start + 4, `the next section starts by itself, partway into the recording (cue: ${st.cue}, at ${at.now.toFixed(1)}s, section starts at ${at.start}s)`);
+  await page.click('[aria-label="Back to the shelf"]');
+  st = await cueAfter(2500);
+  check(st.playing === 'cozy' && st.cue === null, `leaving the screen goes back to normal music (playing: ${st.playing})`);
+  check(errors.length === 0, `no console errors with tagged music (${errors.join(' | ')})`);
+  await context.close();
+  const phone = await openPage({ width: 390, height: 844 }, { path: '#/music' });
+  check(await phone.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'the tagging screen fits a phone');
+  if (SHOTS) await phone.page.screenshot({ path: `${SHOTS}/9-tagger-phone.png` });
+  await phone.context.close();
 }
 
 await browser.close();

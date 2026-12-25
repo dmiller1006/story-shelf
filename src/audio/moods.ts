@@ -7,7 +7,7 @@ export type MelodyVoice = 'musicBox' | 'pluck' | 'flute' | 'bell';
 export type BassVoice = 'pizz' | 'soft';
 
 /**
- * One looping piece of music. Each bar has 16 steps (sixteenth notes).
+ * One looping piece of music. Each bar has 16 steps (sixteenth notes) unless `steps` says otherwise.
  *
  * - chords: scale degree of the chord for each bar (0 = I, 3 = IV, 4 = V, 5 = vi)
  * - melody: one pattern per bar, values are scale degrees above the tonic
@@ -18,6 +18,10 @@ export type BassVoice = 'pizz' | 'soft';
 export interface MoodDef {
   label: string;
   bpm: number;
+  /** Steps in a bar. Default 16. */
+  steps?: number;
+  /** Steps in one beat of `bpm`. Default 4. */
+  stepsPerBeat?: number;
   /** MIDI note of the tonic in the pad's octave. */
   root: number;
   scale: ScaleName;

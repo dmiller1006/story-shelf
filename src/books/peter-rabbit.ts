@@ -21,12 +21,14 @@ export const peterRabbit: Book = {
         'Flopsy,\nMopsy,\nCotton-tail,\nand Peter.',
       ],
       mood: 'cozy',
+      tags: ['cozy', 'gentle', 'curious'],
     },
     {
       image: 'peter08.jpg',
       alt: 'Four little rabbits and their mother at home under the roots of a big fir tree.',
       text: ['They lived with their Mother in a sand-bank, underneath the root of a very big fir-tree.'],
       mood: 'cozy',
+      tags: ['cozy', 'gentle', 'still'],
     },
     {
       image: 'peter11.jpg',
@@ -35,12 +37,14 @@ export const peterRabbit: Book = {
         "'Now my dears,' said old Mrs. Rabbit one morning, 'you may go into the fields or down the lane, but don't go into Mr. McGregor's garden: your Father had an accident there; he was put in a pie by Mrs. McGregor.'",
       ],
       mood: 'cozy',
+      tags: ['gentle', 'cozy', 'curious'],
     },
     {
       image: 'peter12.jpg',
       alt: 'Mrs. Rabbit buttons up Peter’s blue jacket while his sisters wait in their red cloaks.',
       text: ["'Now run along, and don't get into mischief. I am going out.'"],
       mood: 'cozy',
+      tags: ['gentle', 'cozy', 'strolling'],
     },
     {
       image: 'peter15.jpg',
@@ -49,24 +53,28 @@ export const peterRabbit: Book = {
         "Then old Mrs. Rabbit took a basket and her umbrella, and went through the wood to the baker's. She bought a loaf of brown bread and five currant buns.",
       ],
       mood: 'playful',
+      tags: ['strolling', 'happy', 'gentle'],
     },
     {
       image: 'peter16.jpg',
       alt: 'Flopsy, Mopsy, and Cotton-tail picking blackberries.',
       text: ['Flopsy, Mopsy, and Cotton-tail, who were good little bunnies, went down the lane to gather blackberries:'],
       mood: 'playful',
+      tags: ['happy', 'strolling', 'gentle'],
     },
     {
       image: 'peter19.jpg',
       alt: 'Peter in his blue jacket squeezing under the garden gate.',
       text: ["But Peter, who was very naughty, ran straight away to Mr. McGregor's garden, and squeezed under the gate!"],
       mood: 'sneaky',
+      tags: ['tiptoe', 'curious', 'danger'],
     },
     {
       image: 'peter20.jpg',
       alt: 'Peter munching a radish while a robin watches from the top of a spade.',
       text: ['First he ate some lettuces and some French beans; and then he ate some radishes;'],
       mood: 'sneaky',
+      tags: ['tiptoe', 'curious', 'happy'],
       sfx: 'munch',
     },
     {
@@ -74,12 +82,14 @@ export const peterRabbit: Book = {
       alt: 'Peter holding his tummy, looking a little sick, while a robin watches.',
       text: ['And then, feeling rather sick, he went to look for some parsley.'],
       mood: 'sneaky',
+      tags: ['tiptoe', 'curious'],
     },
     {
       image: 'peter24.jpg',
       alt: 'Peter comes around a cucumber frame and finds Mr. McGregor planting cabbages.',
       text: ['But round the end of a cucumber frame, whom should he meet but Mr. McGregor!'],
       mood: 'sneaky',
+      tags: ['tiptoe', 'spooky', 'danger'],
       sting: 'surprise',
     },
     {
@@ -89,6 +99,7 @@ export const peterRabbit: Book = {
         "Mr. McGregor was on his hands and knees planting out young cabbages, but he jumped up and ran after Peter, waving a rake and calling out, 'Stop thief!'",
       ],
       mood: 'chase',
+      tags: ['danger', 'running', 'grand'],
     },
     {
       image: 'peter28.jpg',
@@ -98,6 +109,7 @@ export const peterRabbit: Book = {
         'He lost one of his shoes among the cabbages, and the other shoe amongst the potatoes.',
       ],
       mood: 'chase',
+      tags: ['danger', 'running', 'scurrying'],
     },
     {
       image: 'peter31.jpg',
@@ -106,6 +118,7 @@ export const peterRabbit: Book = {
         'After losing them, he ran on four legs and went faster, so that I think he might have got away altogether if he had not unfortunately run into a gooseberry net, and got caught by the large buttons on his jacket. It was a blue jacket with brass buttons, quite new.',
       ],
       mood: 'chase',
+      tags: ['danger', 'running', 'grand'],
     },
     {
       image: 'peter32.jpg',
@@ -114,6 +127,7 @@ export const peterRabbit: Book = {
         'Peter gave himself up for lost, and shed big tears; but his sobs were overheard by some friendly sparrows, who flew to him in great excitement, and implored him to exert himself.',
       ],
       mood: 'sad',
+      tags: ['sad', 'gentle', 'still'],
       sfx: 'chirp',
     },
     {
@@ -123,6 +137,7 @@ export const peterRabbit: Book = {
         'Mr. McGregor came up with a sieve, which he intended to pop upon the top of Peter; but Peter wriggled out just in time, leaving his jacket behind him.',
       ],
       mood: 'chase',
+      tags: ['danger', 'running', 'scurrying'],
     },
     {
       image: 'peter36.jpg',
@@ -131,6 +146,7 @@ export const peterRabbit: Book = {
         'And rushed into the tool-shed, and jumped into a can. It would have been a beautiful thing to hide in, if it had not had so much water in it.',
       ],
       mood: 'sneaky',
+      tags: ['tiptoe', 'spooky', 'danger'],
       sfx: 'splash',
     },
     {
@@ -141,6 +157,7 @@ export const peterRabbit: Book = {
         "Presently Peter sneezed—'Kertyschoo!' Mr. McGregor was after him in no time.",
       ],
       mood: 'sneaky',
+      tags: ['tiptoe', 'spooky', 'danger'],
       sfx: 'sneeze',
     },
     {
@@ -150,6 +167,7 @@ export const peterRabbit: Book = {
         'And tried to put his foot upon Peter, who jumped out of a window, upsetting three plants. The window was too small for Mr. McGregor, and he was tired of running after Peter. He went back to his work.',
       ],
       mood: 'chase',
+      tags: ['running', 'scurrying', 'danger'],
       sfx: 'crash',
     },
     {
@@ -160,6 +178,7 @@ export const peterRabbit: Book = {
         'After a time he began to wander about, going lippity—lippity—not very fast, and looking all round.',
       ],
       mood: 'sad',
+      tags: ['sad', 'gentle', 'strolling'],
     },
     {
       image: 'peter44.jpg',
@@ -169,6 +188,7 @@ export const peterRabbit: Book = {
         'An old mouse was running in and out over the stone doorstep, carrying peas and beans to her family in the wood. Peter asked her the way to the gate, but she had such a large pea in her mouth that she could not answer. She only shook her head at him. Peter began to cry.',
       ],
       mood: 'sad',
+      tags: ['sad', 'strolling', 'gentle'],
     },
     {
       image: 'peter47.jpg',
@@ -177,6 +197,7 @@ export const peterRabbit: Book = {
         'Then he tried to find his way straight across the garden, but he became more and more puzzled. Presently, he came to a pond where Mr. McGregor filled his water-cans. A white cat was staring at some gold-fish, she sat very, very still, but now and then the tip of her tail twitched as if it were alive. Peter thought it best to go away without speaking to her; he had heard about cats from his cousin, little Benjamin Bunny.',
       ],
       mood: 'sneaky',
+      tags: ['tiptoe', 'spooky', 'curious'],
     },
     {
       image: 'peter48.jpg',
@@ -185,6 +206,7 @@ export const peterRabbit: Book = {
         'He went back towards the tool-shed, but suddenly, quite close to him, he heard the noise of a hoe—scr-r-ritch, scratch, scratch, scritch. Peter scuttered underneath the bushes. But presently, as nothing happened, he came out, and climbed upon a wheelbarrow and peeped over. The first thing he saw was Mr. McGregor hoeing onions. His back was turned towards Peter, and beyond him was the gate!',
       ],
       mood: 'sneaky',
+      tags: ['tiptoe', 'spooky', 'curious'],
       sfx: 'scratch',
     },
     {
@@ -195,6 +217,7 @@ export const peterRabbit: Book = {
         'Mr. McGregor caught sight of him at the corner, but Peter did not care. He slipped underneath the gate, and was safe at last in the wood outside the garden.',
       ],
       mood: 'chase',
+      tags: ['running', 'danger', 'grand'],
     },
     {
       image: 'peter52.jpg',
@@ -204,6 +227,7 @@ export const peterRabbit: Book = {
         'Peter never stopped running or looked behind him till he got home to the big fir-tree.',
       ],
       mood: 'playful',
+      tags: ['happy', 'running', 'bouncy'],
     },
     {
       image: 'peter55.jpg',
@@ -212,6 +236,7 @@ export const peterRabbit: Book = {
         'He was so tired that he flopped down upon the nice soft sand on the floor of the rabbit-hole and shut his eyes. His mother was busy cooking; she wondered what he had done with his clothes. It was the second little jacket and pair of shoes that Peter had lost in a fortnight!',
       ],
       mood: 'cozy',
+      tags: ['cozy', 'gentle', 'still'],
     },
     {
       image: 'peter57.jpg',
@@ -222,12 +247,14 @@ export const peterRabbit: Book = {
         "'One table-spoonful to be taken at bed-time.'",
       ],
       mood: 'sleepy',
+      tags: ['sleepy', 'night', 'gentle'],
     },
     {
       image: 'peter58.jpg',
       alt: 'Flopsy, Mopsy, and Cotton-tail eating bread and milk and blackberries.',
       text: ['But Flopsy, Mopsy, and Cotton-tail had bread and milk and blackberries for supper.'],
       mood: 'sleepy',
+      tags: ['sleepy', 'cozy', 'gentle'],
     },
   ],
 };

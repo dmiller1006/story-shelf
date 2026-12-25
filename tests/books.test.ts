@@ -47,12 +47,16 @@ it('has the other Potter books, complete', () => {
     'benjamin-bunny': ['One morning a little rabbit sat on a bank.', 'with the bunches of herbs and the rabbit-tobacco.'],
     'jemima-puddle-duck': ['What a funny sight it is to see a brood of ducklings with a hen!', 'she had always been a bad sitter.'],
     'jeremy-fisher': ['Once upon a time there was a frog called Mr. Jeremy Fisher;', 'but I think it must have been nasty!'],
+    'squirrel-nutkin': ['This is a Tale about a tail', 'Cuck-cuck-cuck-cur-r-r-cuck-k-k!"'],
+    'two-bad-mice': ["Once upon a time there was a very beautiful doll's-house;", "to sweep the Dollies' house!"],
+    'tom-kitten': ['Once upon a time there were three little kittens,', 'have been looking for them ever since.'],
   };
   for (const [id, [first, last]] of Object.entries(ends)) {
     const book = BOOKS.find((b) => b.id === id)!;
     const all = book.pages.flatMap((p) => p.text).join(' ');
     expect(all.startsWith(first), id).toBe(true);
     expect(all.endsWith(last), id).toBe(true);
-    expect(all, id).not.toMatch(/\n|Gutenberg|THE END/);
+    // Rhymes keep their line breaks; nothing else should have one.
+    expect(all, id).not.toMatch(id === 'squirrel-nutkin' ? /Gutenberg|THE END/ : /\n|Gutenberg|THE END/);
   }
 });

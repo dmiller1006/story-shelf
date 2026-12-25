@@ -1,8 +1,11 @@
 import { ClipPlayer, ClipPool, findTrack, playlistFor } from './clips';
+import { applyEdits, BASE_CUES, chooseCue, nextCue, type Cue, type CueEdits } from './cues';
 import { makeImpulse, makeKit, type Kit } from './instruments';
 import { MOOD_DEFS, type Mood } from './moods';
+import { findPiece } from './pieces';
 import { MoodPlayer } from './player';
 import { playSfx, type Sfx, type Sting } from './sfx';
+import type { Tag } from './tags';
 
 const LOOKAHEAD = 0.15;
 const TICK_MS = 25;
@@ -16,6 +19,15 @@ export const MOOD_SETTLE_MS = 400;
 export type IdleState = 'active' | 'thin' | 'resting';
 
 type Player = MoodPlayer | ClipPlayer;
+
+/** What should be playing: a tagged cue, a named recording, or a mood's playlist. */
+interface Plan {
+  key: string;
+  cue: Cue | null;
+}
+
+/** How many of the last cues count as "heard recently". */
+const RECENT_CUES = 5;
 
 interface Chain {
   music: GainNode;
@@ -68,6 +80,13 @@ export class MusicEngine {
   private pool: ClipPool | null = null;
   private recordingsOn = true;
   private targetTrack: string | null = null;
+  private targetTags: readonly Tag[] = [];
+  private plan: Plan | null = null;
+  private cues: Cue[] = BASE_CUES;
+  private recent: string[] = [];
+  /** The tagging screen is playing one cue on its own. */
+  private previewing = false;
+  private previewStart = 0;
   /** Where each playlist left off, so coming back to a mood plays the next piece. */
   private playlistIndex = new Map<string, number>();
   private timer: number | undefined;
@@ -87,6 +106,8 @@ export class MusicEngine {
       mood: this.targetMood,
       playing: this.current?.mood ?? null,
       track: this.current instanceof ClipPlayer ? this.current.trackId : null,
+      cue: this.current?.cueId ?? null,
+      position: this.current?.position ?? 0,
       idle: this.idle,
       context: this.ctx?.state ?? 'locked',
       players: (this.current ? 1 : 0) + this.fading.length,
@@ -115,6 +136,7 @@ export class MusicEngine {
       } catch {
         this.pool = null; // recordings unavailable; synthesized music still works
       }
+      this.plan = null; // made before recordings were available, so choose again
       this.timer = window.setInterval(() => this.tick(), TICK_MS);
       document.addEventListener('visibilitychange', () => {
         if (!this.ctx) return;
@@ -130,10 +152,49 @@ export class MusicEngine {
   setRecordings(on: boolean) {
     if (on === this.recordingsOn) return;
     this.recordingsOn = on;
+    this.plan = null;
     if (this.current && this.targetMood) {
       this.stopAll(1);
       this.startMood(this.targetMood);
     }
+  }
+
+  /** Uses the grown-up's own tags and cut points on top of the built-in ones. */
+  setCueEdits(edits: CueEdits) {
+    this.cues = applyEdits(BASE_CUES, edits);
+  }
+
+  /** Plays one cue by itself, even with music turned off. Used by the tagging screen. */
+  preview(cue: Cue) {
+    this.previewing = true;
+    this.previewStart = cue.start;
+    this.lastActivity = Date.now();
+    this.idle = 'active';
+    window.clearTimeout(this.pending);
+    this.targetMood = null;
+    this.startCue(cue, 'cozy', 0.15, 0.3);
+  }
+
+  get isPreviewing(): boolean {
+    return this.previewing;
+  }
+
+  /** How far into `cue` the preview began, when only its ending was asked for. */
+  previewOffset(cue: Cue): number {
+    return this.previewStart - cue.start;
+  }
+
+  /** Quiet until the next page or preview, without changing the music setting. */
+  setMusicOnHold() {
+    window.clearTimeout(this.pending);
+    this.targetMood = null;
+    this.stopAll(0.6);
+  }
+
+  stopPreview() {
+    if (!this.previewing) return;
+    this.previewing = false;
+    this.stopAll(0.4);
   }
 
   setVolume(volume: number) {
@@ -162,13 +223,22 @@ export class MusicEngine {
     this.idle = 'active';
   }
 
-  /** `track` names a specific recording for this page; otherwise the mood's playlist plays. */
-  setMood(mood: Mood, track?: string) {
+  /**
+   * `track` names a specific recording for this page. Otherwise the music whose tags fit the
+   * page's tags best plays. With no tags, or none that fit, the mood's playlist plays.
+   */
+  setMood(mood: Mood, track?: string, tags: readonly Tag[] = []) {
+    this.stopPreview();
     this.targetMood = mood;
     this.targetTrack = track ?? null;
+    this.targetTags = tags;
+    this.plan = this.makePlan();
     this.activity();
     window.clearTimeout(this.pending);
-    if (this.current?.key === this.wantedKey()) return;
+    if (this.current?.key === this.plan.key) {
+      this.current.mood = mood;
+      return;
+    }
     if (!this.current) {
       this.startMood(mood);
       return;
@@ -183,26 +253,76 @@ export class MusicEngine {
     playSfx(this.kit, this.chain.sfx, name, this.ctx.currentTime + 0.01);
   }
 
-  /** The named track if it exists and recordings are on, else the mood. */
-  private wantedKey(): string | null {
-    if (!this.targetMood) return null;
-    if (this.recordingsOn && this.pool && this.targetTrack && findTrack(this.targetTrack)) return `track:${this.targetTrack}`;
-    return this.targetMood;
+  /** Cues that can play right now. With recordings off, only the pieces the browser plays itself. */
+  private playable(): Cue[] {
+    return this.recordingsOn && this.pool ? this.cues : this.cues.filter((c) => c.piece);
+  }
+
+  private makePlan(): Plan {
+    const mood = this.targetMood ?? 'cozy';
+    if (this.recordingsOn && this.pool && this.targetTrack && findTrack(this.targetTrack)) return { key: `track:${this.targetTrack}`, cue: null };
+    const cue = chooseCue(this.targetTags, this.playable(), this.current?.cueId ?? null, this.recent, this.current?.mood === mood);
+    return cue ? { key: `cue:${cue.id}`, cue } : { key: mood, cue: null };
+  }
+
+  /** Moves whatever is playing to the way out. Older music leaves quickly so fast page flips never stack up. */
+  private retire(seconds: number) {
+    for (const p of this.fading) p.fadeOut(0.3);
+    if (this.current) {
+      this.current.fadeOut(seconds);
+      this.fading.push(this.current);
+      this.current = null;
+    }
+  }
+
+  private startCue(cue: Cue, mood: Mood, fadeIn: number, fadeOut: number) {
+    if (!this.ctx || !this.kit || !this.chain) return;
+    const wasPlaying = this.current !== null;
+    this.retire(fadeOut);
+    this.recent = [...this.recent.filter((id) => id !== cue.id), cue.id].slice(-RECENT_CUES);
+    const piece = cue.piece ? findPiece(cue.piece) : undefined;
+    const track = cue.track ? findTrack(cue.track) : undefined;
+    if (piece) {
+      const start = this.ctx.currentTime + (wasPlaying ? Math.min(0.6, fadeOut) : 0.05);
+      this.current = new MoodPlayer(this.kit, this.chain.music, mood, start, fadeIn, { id: cue.id, piece });
+    } else if (track && this.pool) {
+      this.current = new ClipPlayer(this.pool, this.chain.recordings, `cue:${cue.id}`, mood, [track], 0, fadeIn, () => {}, cue);
+    }
+    if (this.idle === 'thin') this.current?.setThin(true, 0.1);
+  }
+
+  /** The cue ran out and the reader is still on the page. */
+  private advance(ended: Player) {
+    if (this.previewing) {
+      this.stopPreview();
+      return;
+    }
+    const cue = this.cues.find((c) => c.id === ended.cueId);
+    const next = cue && nextCue(this.targetTags, this.playable(), cue, this.recent);
+    if (!cue || !next) return;
+    this.plan = { key: `cue:${next.id}`, cue: next };
+    if (ended instanceof ClipPlayer && next.id !== cue.id && next.track === cue.track && Math.abs(next.start - cue.end) < 3) {
+      ended.extend(next);
+      this.recent = [...this.recent, next.id].slice(-RECENT_CUES);
+      return;
+    }
+    this.startCue(next, ended.mood, 1.2, 1.2);
   }
 
   private startMood(mood: Mood, forceSynth = false) {
     if (!this.ctx || !this.kit || !this.chain || !this.musicOn) return;
-    const key = forceSynth ? mood : this.wantedKey() ?? mood;
+    this.plan ??= this.makePlan();
+    const { key, cue } = forceSynth ? { key: mood as string, cue: null } : this.plan;
     if (this.current?.key === key && !forceSynth) return;
     const now = this.ctx.currentTime;
     const def = MOOD_DEFS[mood];
     const urgent = mood === 'chase';
-    // Anything already on its way out leaves quickly so flipping pages fast never stacks up music.
-    for (const p of this.fading) p.fadeOut(0.3);
-    if (this.current) {
-      this.current.fadeOut(urgent ? 0.8 : 2);
-      this.fading.push(this.current);
+    if (cue) {
+      this.startCue(cue, mood, urgent ? 0.6 : 1.5, urgent ? 0.8 : 2);
+      return;
     }
+    const wasPlaying = this.current !== null;
+    this.retire(urgent ? 0.8 : 2);
     const track = key.startsWith('track:') ? findTrack(key.slice(6)) : undefined;
     const playlist = track ? [track] : playlistFor(mood);
     if (!forceSynth && this.recordingsOn && this.pool && playlist.length > 0) {
@@ -213,7 +333,7 @@ export class MusicEngine {
       );
       return;
     }
-    const start = now + (this.current ? (urgent ? 0.05 : 0.6) : 0.05);
+    const start = now + (wasPlaying ? (urgent ? 0.05 : 0.6) : 0.05);
     this.current = new MoodPlayer(this.kit, this.chain.music, mood, start, def.fadeIn);
   }
 
@@ -228,7 +348,11 @@ export class MusicEngine {
   private tick() {
     if (!this.ctx || this.ctx.state !== 'running') return;
     // A recording that can't load (offline before it was cached, or a decode error) falls back to synth.
-    if (this.current?.failed) this.startMood(this.current.mood, true);
+    if (this.current?.failed) {
+      if (this.previewing) this.stopPreview();
+      else this.startMood(this.current.mood, true);
+    }
+    if (this.current?.ending) this.advance(this.current);
     const until = this.ctx.currentTime + LOOKAHEAD;
     this.current?.scheduleUntil(until);
     for (const p of this.fading) p.scheduleUntil(until);
@@ -256,12 +380,13 @@ export class MusicEngine {
 }
 
 /** Renders a mood without a speaker. Used by tests to check level and clipping. */
-export async function renderMood(mood: Mood, seconds: number, sampleRate = 22050) {
+export async function renderMood(mood: Mood, seconds: number, sampleRate = 22050, pieceId?: string) {
   const ctx = new OfflineAudioContext(2, Math.ceil(seconds * sampleRate), sampleRate);
   const kit = makeKit(ctx);
   const chain = buildChain(ctx);
   chain.master.gain.value = 1;
-  const player = new MoodPlayer(kit, chain.music, mood, 0, 0.01);
+  const piece = pieceId ? findPiece(pieceId) : undefined;
+  const player = new MoodPlayer(kit, chain.music, mood, 0, 0.01, piece && { id: piece.id, piece });
   player.scheduleUntil(seconds);
   const buffer = await ctx.startRendering();
   let peak = 0;
@@ -276,7 +401,7 @@ export async function renderMood(mood: Mood, seconds: number, sampleRate = 22050
       count += 1;
     }
   }
-  return { peak, rms: Math.sqrt(sum / count) };
+  return { peak, rms: Math.sqrt(sum / count), buffer };
 }
 
 /** Renders a sound effect and reports its level. */
